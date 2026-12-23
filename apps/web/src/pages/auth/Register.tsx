@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
 import { FaGithub } from 'react-icons/fa'
 import { FcGoogle } from 'react-icons/fc'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import { destinationAfterAuth } from '@/lib/roles'
 
 const glass =
   'border border-white/15 bg-white/[0.07] backdrop-blur-2xl backdrop-saturate-200 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-1px_1px_rgba(255,255,255,0.1),0_24px_60px_rgba(0,0,0,0.45)]'
@@ -16,8 +17,9 @@ const checkbox =
 const label = 'mb-1.5 block text-xs font-medium text-white/75'
 
 const Register = () => {
-  const { register } = useAuth()
+  const { register, user } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,6 +28,13 @@ const Register = () => {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const from = (location.state as { from?: string } | null)?.from
+
+  // Sudah login: jangan tampilkan form lagi
+  if (user) {
+    return <Navigate to={destinationAfterAuth(user.role, from)} replace />
+  }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -36,8 +45,8 @@ const Register = () => {
     setError('')
     setIsSubmitting(true)
     try {
-      await register(name.trim(), email.trim(), password)
-      navigate('/', { replace: true })
+      const created = await register(name.trim(), email.trim(), password)
+      navigate(destinationAfterAuth(created.role, from), { replace: true })
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Gagal membuat akun. Coba lagi.')
     } finally {
@@ -225,7 +234,11 @@ const Register = () => {
 
         <p className="mt-5 text-center text-xs text-white/50">
           Sudah punya akun?{' '}
-          <Link to="/login" className="font-medium text-white hover:underline">
+          <Link
+            to="/login"
+            state={location.state}
+            className="font-medium text-white hover:underline"
+          >
             Masuk
           </Link>
         </p>

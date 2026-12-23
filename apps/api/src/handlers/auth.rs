@@ -51,7 +51,7 @@ pub async fn register(
     State(state): State<AppState>,
     Json(body): Json<RegisterRequest>,
 ) -> Result<(StatusCode, Json<AuthResponse>), AppError> {
-    let name = body.name.trim();
+    let name = body.name.trim().to_string();
     let email = body.email.trim().to_lowercase();
 
     if name.is_empty() {
@@ -66,8 +66,8 @@ pub async fn register(
         ));
     }
 
-    let hash = password::hash(&body.password)?;
-    let user = user_repo::create_with_wallet(&state.db, name, &email, &hash).await?;
+    let hash = password::hash(body.password).await?;
+    let user = user_repo::create_with_wallet(&state.db, &name, &email, &hash).await?;
 
     Ok((StatusCode::CREATED, Json(issue_session(user, &state)?)))
 }
@@ -82,7 +82,12 @@ pub async fn login(
         .await?
         .ok_or(AppError::InvalidCredentials)?;
 
-    if !user.is_active || !password::verify(&body.password, &user.password_hash) {
+    if !user.is_active {
+        return Err(AppError::InvalidCredentials);
+    }
+
+    let valid = password::verify(body.password, user.password_hash.clone()).await;
+    if !valid {
         return Err(AppError::InvalidCredentials);
     }
 

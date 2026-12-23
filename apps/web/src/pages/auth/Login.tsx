@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
 import { FaGithub } from 'react-icons/fa'
 import { FcGoogle } from 'react-icons/fc'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import { destinationAfterAuth } from '@/lib/roles'
 
 const glass =
   'border border-white/15 bg-white/[0.07] backdrop-blur-2xl backdrop-saturate-200 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-1px_1px_rgba(255,255,255,0.1),0_24px_60px_rgba(0,0,0,0.45)]'
@@ -11,7 +12,7 @@ const field =
   'w-full rounded-full border border-white/10 bg-white/[0.06] px-4 py-2.5 text-sm text-white placeholder:text-white/35 outline-none shadow-[inset_0_2px_6px_rgba(0,0,0,0.25)] transition focus:border-cyan-200/50 focus:bg-white/10 focus:ring-4 focus:ring-cyan-300/15'
 
 const Login = () => {
-  const { login } = useAuth()
+  const { login, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -21,14 +22,20 @@ const Login = () => {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  const from = (location.state as { from?: string } | null)?.from
+
+  // Sudah login: jangan tampilkan form lagi
+  if (user) {
+    return <Navigate to={destinationAfterAuth(user.role, from)} replace />
+  }
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError('')
     setIsSubmitting(true)
     try {
-      await login(email.trim(), password)
-      const destination = (location.state as { from?: string } | null)?.from ?? '/'
-      navigate(destination, { replace: true })
+      const loggedIn = await login(email.trim(), password)
+      navigate(destinationAfterAuth(loggedIn.role, from), { replace: true })
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Gagal masuk. Coba lagi.')
     } finally {
@@ -179,7 +186,11 @@ const Login = () => {
 
         <p className="mt-5 text-center text-xs text-white/50">
           Belum punya akun?{' '}
-          <Link to="/register" className="font-medium text-white hover:underline">
+          <Link
+            to="/register"
+            state={location.state}
+            className="font-medium text-white hover:underline"
+          >
             Daftar
           </Link>
         </p>

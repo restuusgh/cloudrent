@@ -15,6 +15,7 @@
     "db:seed": "bun src/prisma/seed-admin.ts",
     "db:update": "prisma db update",
     "db:verify": "prisma db verify",
+    "db:studio": "prisma db studio",
     "deploy": "bun run build && bun run composer:deploy",
     "dev": "tsx watch src/index.ts",
     "dev:composer": "bun run build && bun run composer:dev",

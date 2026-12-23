@@ -4,6 +4,8 @@ export type ServerStatus =
   | "stopped"
   | "terminated";
 
+export type Role = "customer" | "admin";
+
 export interface Plan {
   id: number;
   name: string;
@@ -24,7 +26,7 @@ export interface User {
   id: number;
   name: string;
   email: string;
-  role: "customer" | "admin";
+  role: Role;
 }
 
 export interface AuthResponse {

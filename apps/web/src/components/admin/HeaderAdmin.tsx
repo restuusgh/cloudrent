@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { FiBell, FiChevronDown, FiLogOut, FiMenu, FiSettings } from 'react-icons/fi'
+import { glass, glassButton, shine } from '@/components/ui/glass'
 
 const titles: Record<string, string> = {
   '/admin': 'Dashboard',
+  '/admin/dashboard': 'Dashboard',
   '/admin/servers': 'Server',
   '/admin/plans': 'Paket',
   '/admin/orders': 'Pesanan',
@@ -12,11 +14,10 @@ const titles: Record<string, string> = {
   '/admin/settings': 'Pengaturan',
 }
 
-const iconButton =
-  'flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 text-slate-300 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-amber-300'
+const iconButton = `flex h-9 w-9 items-center justify-center rounded-full text-sm text-white ${glassButton}`
 
 const menuItem =
-  'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-slate-300 hover:bg-white/5 hover:text-white'
+  'flex h-10 w-full items-center gap-3 rounded-full px-4 text-sm text-white/70 transition hover:bg-white/10 hover:text-white'
 
 interface HeaderAdminProps {
   name?: string
@@ -43,66 +44,74 @@ const HeaderAdmin = ({ name = 'Admin', onMenuClick, onLogout }: HeaderAdminProps
   const toggle = (next: 'notif' | 'profile') => setPanel((prev) => (prev === next ? null : next))
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-white/10 bg-slate-950/80 px-4 backdrop-blur-xl lg:px-8">
-      <button type="button" onClick={onMenuClick} aria-label="Buka menu" className={`${iconButton} lg:hidden`}>
-        <FiMenu aria-hidden />
-      </button>
-
-      <h1 className="truncate text-lg font-semibold text-white">{titles[pathname] ?? 'Admin'}</h1>
-
+    <header className="sticky top-0 z-30 px-3 pt-2 lg:px-6">
       {/* Lapisan untuk menutup panel saat klik di luar */}
-      {panel && <div aria-hidden className="fixed inset-0 h-screen" onClick={() => setPanel(null)} />}
+      {panel && <div aria-hidden className="fixed inset-0" onClick={() => setPanel(null)} />}
 
-      <div className="relative ml-auto flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => toggle('notif')}
-          aria-label="Notifikasi"
-          aria-expanded={panel === 'notif'}
-          className={iconButton}
-        >
-          <FiBell aria-hidden />
+      <div className="relative flex h-12 items-center gap-3 px-2.5 lg:px-4">
+        {/* Kaca dipisah jadi lapisan sendiri agar dropdown tetap bisa blur */}
+        <div aria-hidden className={`absolute inset-0 rounded-full ${glass}`} />
+        <div aria-hidden className={shine} />
+
+        <button type="button" onClick={onMenuClick} aria-label="Buka menu" className={`relative ${iconButton} lg:hidden`}>
+          <FiMenu aria-hidden />
         </button>
 
-        <button
-          type="button"
-          onClick={() => toggle('profile')}
-          aria-label="Menu profil"
-          aria-expanded={panel === 'profile'}
-          className="flex h-11 items-center gap-2 rounded-full border border-white/10 pl-1.5 pr-3 transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-amber-300"
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-400 text-sm font-semibold text-slate-950">
-            {name.charAt(0).toUpperCase()}
-          </span>
-          <span className="hidden max-w-32 truncate text-sm text-white sm:block">{name}</span>
-          <FiChevronDown aria-hidden className="text-slate-400" />
-        </button>
+        <h1 className="relative truncate pl-2 text-base font-semibold tracking-tight text-white">
+          {titles[pathname] ?? 'Admin'}
+        </h1>
 
-        <AnimatePresence>
-          {panel && (
-            <motion.div
-              key={panel}
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.15 }}
-              className="absolute right-0 top-14 w-64 rounded-2xl border border-white/10 bg-slate-900 p-2 shadow-2xl shadow-black/50"
-            >
-              {panel === 'notif' ? (
-                <p className="px-3 py-6 text-center text-sm text-slate-400">Belum ada notifikasi</p>
-              ) : (
-                <>
-                  <Link to="/admin/settings" className={menuItem}>
-                    <FiSettings aria-hidden /> Pengaturan
-                  </Link>
-                  <button type="button" onClick={onLogout} className={menuItem}>
-                    <FiLogOut aria-hidden /> Keluar
-                  </button>
-                </>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <div className="relative ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => toggle('notif')}
+            aria-label="Notifikasi"
+            aria-expanded={panel === 'notif'}
+            className={iconButton}
+          >
+            <FiBell aria-hidden />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggle('profile')}
+            aria-label="Menu profil"
+            aria-expanded={panel === 'profile'}
+            className={`flex h-9 items-center gap-2 rounded-full pl-1 pr-2.5 ${glassButton}`}
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-sky-300 to-violet-600 text-xs font-semibold text-white">
+              {name.charAt(0).toUpperCase()}
+            </span>
+            <span className="hidden max-w-28 truncate text-sm text-white sm:block">{name}</span>
+            <FiChevronDown aria-hidden className="text-white/60" />
+          </button>
+
+          <AnimatePresence>
+            {panel && (
+              <motion.div
+                key={panel}
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.15 }}
+                className={`absolute right-0 top-12 w-60 rounded-[1.5rem] p-2 ${glass} !bg-slate-900/70`}
+              >
+                {panel === 'notif' ? (
+                  <p className="px-3 py-5 text-center text-sm text-white/55">Belum ada notifikasi</p>
+                ) : (
+                  <>
+                    <Link to="/admin/settings" className={menuItem}>
+                      <FiSettings aria-hidden /> Pengaturan
+                    </Link>
+                    <button type="button" onClick={onLogout} className={menuItem}>
+                      <FiLogOut aria-hidden /> Keluar
+                    </button>
+                  </>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </header>
   )
