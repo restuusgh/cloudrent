@@ -1,10 +1,24 @@
-import { Route, Routes, Navigate } from "react-router-dom"
+import { Route, Routes,} from "react-router-dom"
+
+import Login from "@/pages/auth/Login"
+import Register from "@/pages/auth/Register"
+import ForgetPassword from "@/pages/auth/ForgetPassword"
+import PasswordReset from "@/pages/auth/PasswordReset"
+import VerifyOtp from "@/pages/auth/VerifyOtp"
+
 import Layout from "../components/layouts/Layout"
 import PublicRoute from "./PublicRoute"
 
 const AppRoute = () => {
   return (
     <Routes>
+      <Route path="/login" element={<Login/>}/>
+      <Route path="/register" element={<Register/>}/>
+      <Route path="/forget-password" element={<ForgetPassword/>}/>
+      <Route path="/verify-otp" element={<VerifyOtp/>}/>
+      <Route path="/password-reset" element={<PasswordReset/>}/>
+
+
         <Route path="/*" element={<Layout/>}>
             <Route path="*" element={<PublicRoute/>}/>
         </Route>
