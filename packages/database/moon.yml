@@ -1,0 +1,14 @@
+language: 'typescript'
+
+tasks:
+  contract-emit:
+    command: 'bun run contract:emit'
+    toolchain: 'system'
+
+  migrate:
+    command: 'bun run migrate'
+    toolchain: 'system'
+
+  status:
+    command: 'bun run migration:status'
+    toolchain: 'system'

@@ -1,0 +1,280 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+// ─────────────────────────────────────────────
+// Enum
+// ─────────────────────────────────────────────
+
+enum Role {
+  customer
+  admin
+}
+
+enum ServerStatus {
+  provisioning
+  running
+  stopped
+  terminated
+}
+
+enum InvoiceStatus {
+  draft
+  unpaid
+  paid
+  void
+}
+
+enum PaymentProvider {
+  midtrans
+  xendit
+  manual_transfer
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  failed
+  expired
+  refunded
+}
+
+enum PaymentPurpose {
+  invoice
+  topup
+}
+
+enum WalletTransactionType {
+  topup
+  charge
+  refund
+  adjustment
+}
+
+enum DiscountType {
+  percent
+  fixed
+}
+
+// ─────────────────────────────────────────────
+// Akun
+// ─────────────────────────────────────────────
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(customer)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  wallet   Wallet?
+  servers  Server[]
+  invoices Invoice[]
+  payments Payment[]
+
+  @@map("users")
+}
+
+// Saldo pelanggan (Rupiah). Satu user punya satu wallet.
+model Wallet {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique @map("user_id")
+  balance   Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user         User                @relation(fields: [userId], references: [id])
+  transactions WalletTransaction[]
+
+  @@map("wallets")
+}
+
+// ─────────────────────────────────────────────
+// Produk dan server
+// ─────────────────────────────────────────────
+
+model Plan {
+  id           Int      @id @default(autoincrement())
+  name         String   @unique
+  vcpu         Int
+  ramGb        Int      @map("ram_gb")
+  diskGb       Int      @map("disk_gb")
+  // Harga per jam dalam Rupiah
+  pricePerHour Int      @map("price_per_hour")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  servers Server[]
+
+  @@map("plans")
+}
+
+model Server {
+  id           Int          @id @default(autoincrement())
+  hostname     String
+  status       ServerStatus @default(provisioning)
+  userId       Int          @map("user_id")
+  planId       Int          @map("plan_id")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  startedAt    DateTime?    @map("started_at")
+  terminatedAt DateTime?    @map("terminated_at")
+
+  user         User          @relation(fields: [userId], references: [id])
+  plan         Plan          @relation(fields: [planId], references: [id])
+  usageRecords UsageRecord[]
+
+  @@unique([userId, hostname])
+  @@index([userId])
+  @@index([planId])
+  @@map("servers")
+}
+
+// ─────────────────────────────────────────────
+// Penagihan
+// ─────────────────────────────────────────────
+
+// Satu baris = satu jam pemakaian satu server.
+// Dibuat oleh background job di Rust setiap jam.
+model UsageRecord {
+  id           Int      @id @default(autoincrement())
+  serverId     Int      @map("server_id")
+  invoiceId    Int?     @map("invoice_id")
+  periodStart  DateTime @map("period_start")
+  periodEnd    DateTime @map("period_end")
+  // Harga per jam saat itu (snapshot), supaya perubahan harga paket
+  // tidak mengubah tagihan yang sudah berjalan
+  pricePerHour Int      @map("price_per_hour")
+  amount       Int
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  server  Server   @relation(fields: [serverId], references: [id])
+  invoice Invoice? @relation(fields: [invoiceId], references: [id])
+
+  // Mencegah satu jam ditagih dua kali
+  @@unique([serverId, periodStart])
+  @@index([serverId])
+  @@index([invoiceId])
+  @@map("usage_records")
+}
+
+model Voucher {
+  id           Int          @id @default(autoincrement())
+  code         String       @unique
+  discountType DiscountType @map("discount_type")
+  // percent: 1-100, fixed: nominal Rupiah
+  value        Int
+  maxUses      Int?         @map("max_uses")
+  usedCount    Int          @default(0) @map("used_count")
+  validFrom    DateTime?    @map("valid_from")
+  validUntil   DateTime?    @map("valid_until")
+  isActive     Boolean      @default(true) @map("is_active")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  invoices Invoice[]
+
+  @@map("vouchers")
+}
+
+model Invoice {
+  id          Int           @id @default(autoincrement())
+  // Contoh: INV-202612-0001
+  number      String        @unique
+  userId      Int           @map("user_id")
+  voucherId   Int?          @map("voucher_id")
+  status      InvoiceStatus @default(draft)
+  subtotal    Int
+  discount    Int           @default(0)
+  total       Int
+  periodStart DateTime      @map("period_start")
+  periodEnd   DateTime      @map("period_end")
+  dueAt       DateTime?     @map("due_at")
+  paidAt      DateTime?     @map("paid_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  user         User                @relation(fields: [userId], references: [id])
+  voucher      Voucher?            @relation(fields: [voucherId], references: [id])
+  usageRecords UsageRecord[]
+  payments     Payment[]
+  walletTxs    WalletTransaction[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([voucherId])
+  @@map("invoices")
+}
+
+// ─────────────────────────────────────────────
+// Pembayaran
+// ─────────────────────────────────────────────
+
+// Satu percobaan pembayaran lewat gateway atau transfer manual.
+// purpose = invoice → melunasi invoice
+// purpose = topup   → menambah saldo wallet
+model Payment {
+  id         Int             @id @default(autoincrement())
+  userId     Int             @map("user_id")
+  invoiceId  Int?            @map("invoice_id")
+  purpose    PaymentPurpose
+  provider   PaymentProvider
+  // Metode di gateway, contoh: "qris", "bca_va", "gopay"
+  method     String?
+  status     PaymentStatus   @default(pending)
+  amount     Int
+  // ID order yang dikirim ke gateway (harus unik)
+  externalId String          @unique @map("external_id")
+  // URL halaman bayar / nomor VA dari gateway
+  paymentUrl String?         @map("payment_url")
+  payload    Jsonb?
+  expiresAt  DateTime?       @map("expires_at")
+  paidAt     DateTime?       @map("paid_at")
+  createdAt  DateTime        @default(now()) @map("created_at")
+
+  user      User                @relation(fields: [userId], references: [id])
+  invoice   Invoice?            @relation(fields: [invoiceId], references: [id])
+  walletTxs WalletTransaction[]
+
+  @@index([userId])
+  @@index([invoiceId])
+  @@index([status])
+  @@map("payments")
+}
+
+// Mutasi saldo. amount bertanda: positif = masuk, negatif = keluar.
+model WalletTransaction {
+  id           Int                   @id @default(autoincrement())
+  walletId     Int                   @map("wallet_id")
+  type         WalletTransactionType
+  amount       Int
+  balanceAfter Int                   @map("balance_after")
+  paymentId    Int?                  @map("payment_id")
+  invoiceId    Int?                  @map("invoice_id")
+  note         String?
+  createdAt    DateTime              @default(now()) @map("created_at")
+
+  wallet  Wallet   @relation(fields: [walletId], references: [id])
+  payment Payment? @relation(fields: [paymentId], references: [id])
+  invoice Invoice? @relation(fields: [invoiceId], references: [id])
+
+  @@index([walletId])
+  @@index([paymentId])
+  @@index([invoiceId])
+  @@map("wallet_transactions")
+}
+
+// Log webhook dari gateway. eventId yang unik membuat
+// webhook yang terkirim dua kali tidak diproses dua kali.
+model PaymentWebhookLog {
+  id          Int             @id @default(autoincrement())
+  provider    PaymentProvider
+  eventId     String          @map("event_id")
+  payload     Jsonb
+  processedAt DateTime?       @map("processed_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  @@unique([provider, eventId])
+  @@map("payment_webhook_logs")
+}

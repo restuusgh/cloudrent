@@ -1,0 +1,11 @@
+language: 'typescript'
+
+tasks:
+  dev:
+    command: 'bun run dev'
+    toolchain: 'system'
+    preset: 'server'
+
+  build:
+    command: 'bun run build'
+    toolchain: 'system'

@@ -1,0 +1,20 @@
+{
+  "name": "cloudrent",
+  "private": true,
+  "packageManager": "bun@1.4.4",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "turbo run dev --filter='./apps/*'",
+    "build": "turbo run build --filter='./apps/*'",
+    "dev:moon": "moon run web:dev api:dev",
+    "build:moon": "moon run web:build api:build",
+    "db:emit": "bun run --cwd packages/database contract:emit",
+    "db:migrate": "bun run --cwd packages/database migrate",
+    "db:status": "bun run --cwd packages/database migration:status"
+  },
+  "devDependencies": {
+    "@moonrepo/cli": "latest",
+    "turbo": "latest"
+  },
+  "trustedDependencies": ["@moonrepo/cli"]
+}

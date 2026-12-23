@@ -1,0 +1,19 @@
+language: 'rust'
+
+tasks:
+  dev:
+    command: 'cargo run'
+    toolchain: 'system'
+    preset: 'server'
+
+  build:
+    command: 'cargo build --release'
+    toolchain: 'system'
+
+  check:
+    command: 'cargo check'
+    toolchain: 'system'
+
+  test:
+    command: 'cargo test'
+    toolchain: 'system'

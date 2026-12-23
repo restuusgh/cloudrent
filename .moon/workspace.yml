@@ -1,0 +1,4 @@
+projects:
+  globs:
+    - 'apps/*'
+    - 'packages/*'
