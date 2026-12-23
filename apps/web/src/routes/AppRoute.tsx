@@ -1,10 +1,14 @@
 import { Route, Routes,} from "react-router-dom"
+import ProtectedRoute from "@/components/auth/ProtectedRoute"
 
 import Login from "@/pages/auth/Login"
 import Register from "@/pages/auth/Register"
 import ForgetPassword from "@/pages/auth/ForgetPassword"
 import PasswordReset from "@/pages/auth/PasswordReset"
 import VerifyOtp from "@/pages/auth/VerifyOtp"
+
+import AdminLayout from "@/components/layouts/AdminLayout"
+import AdminRoute from "./AdminRoute"
 
 import Layout from "../components/layouts/Layout"
 import PublicRoute from "./PublicRoute"
@@ -18,6 +22,11 @@ const AppRoute = () => {
       <Route path="/verify-otp" element={<VerifyOtp/>}/>
       <Route path="/password-reset" element={<PasswordReset/>}/>
 
+      <Route element={<ProtectedRoute allowedRoles={['admin']}/>}> 
+        <Route path="/admin/*" element={<AdminLayout/>}>
+          <Route path="*"element={<AdminRoute/>}/>
+        </Route>
+      </Route>
 
         <Route path="/*" element={<Layout/>}>
             <Route path="*" element={<PublicRoute/>}/>

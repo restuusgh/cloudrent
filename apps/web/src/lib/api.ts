@@ -16,11 +16,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
 
+  const payload: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(`Request gagal: ${res.status} ${res.statusText}`);
+    const body = payload as { error?: unknown; message?: unknown } | null;
+    const message = typeof body?.error === "string" ? body.error
+      : typeof body?.message === "string" ? body.message
+      : `Request gagal (${res.status})`;
+    throw new Error(message);
   }
-
-  return res.json() as Promise<T>;
+  return payload as T;
 }
 
 function delay<T>(data: T, ms = 400): Promise<T> {
@@ -30,7 +34,7 @@ function delay<T>(data: T, ms = 400): Promise<T> {
 function mockAuth(email: string, name?: string): AuthResponse {
   return {
     token: "mock-token",
-    user: { id: 1, name: name ?? email.split("@")[0], email },
+    user: { id: 1, name: name ?? email.split("@")[0], email, role: "customer" },
   };
 }
 

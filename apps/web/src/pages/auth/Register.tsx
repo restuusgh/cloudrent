@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { FaGithub } from 'react-icons/fa'
 import { FcGoogle } from 'react-icons/fc'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/hooks/useAuth'
 
 const glass =
   'border border-white/15 bg-white/[0.07] backdrop-blur-2xl backdrop-saturate-200 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-1px_1px_rgba(255,255,255,0.1),0_24px_60px_rgba(0,0,0,0.45)]'
@@ -14,6 +16,8 @@ const checkbox =
 const label = 'mb-1.5 block text-xs font-medium text-white/75'
 
 const Register = () => {
+  const { register } = useAuth()
+  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -21,16 +25,24 @@ const Register = () => {
   const [agree, setAgree] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (password !== confirmPassword) {
       setError('Konfirmasi kata sandi tidak sama')
       return
     }
     setError('')
-    // TODO: hubungkan ke API registrasi
-    console.log({ name, email, password, agree })
+    setIsSubmitting(true)
+    try {
+      await register(name.trim(), email.trim(), password)
+      navigate('/', { replace: true })
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Gagal membuat akun. Coba lagi.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleSocial = (provider: 'google' | 'github') => {
@@ -170,13 +182,14 @@ const Register = () => {
 
           <button
             type="submit"
+            disabled={isSubmitting}
             className="group relative w-full overflow-hidden rounded-full border border-white/30 bg-white/20 py-2.5 text-sm font-semibold text-white shadow-[inset_0_1px_2px_rgba(255,255,255,0.6),0_10px_30px_rgba(34,211,238,0.2)] backdrop-blur-xl transition hover:bg-white/30 focus-visible:ring-4 focus-visible:ring-cyan-300/30 active:scale-[0.98]"
           >
             <span
               aria-hidden="true"
               className="absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-white/30 blur-md transition-all duration-700 group-hover:left-[120%]"
             />
-            <span className="relative">Daftar</span>
+            <span className="relative">{isSubmitting ? 'Memproses…' : 'Daftar'}</span>
           </button>
         </form>
 
@@ -212,9 +225,9 @@ const Register = () => {
 
         <p className="mt-5 text-center text-xs text-white/50">
           Sudah punya akun?{' '}
-          <a href="/login" className="font-medium text-white hover:underline">
+          <Link to="/login" className="font-medium text-white hover:underline">
             Masuk
-          </a>
+          </Link>
         </p>
       </main>
     </div>

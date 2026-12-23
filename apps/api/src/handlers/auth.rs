@@ -42,6 +42,7 @@ fn issue_session(user: UserRecord, state: &AppState) -> Result<AuthResponse, App
             id: user.id,
             name: user.name,
             email: user.email,
+            role: user.role,
         },
     })
 }

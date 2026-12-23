@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { FaGithub } from 'react-icons/fa'
 import { FcGoogle } from 'react-icons/fc'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/hooks/useAuth'
 
 const glass =
   'border border-white/15 bg-white/[0.07] backdrop-blur-2xl backdrop-saturate-200 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-1px_1px_rgba(255,255,255,0.1),0_24px_60px_rgba(0,0,0,0.45)]'
@@ -9,15 +11,29 @@ const field =
   'w-full rounded-full border border-white/10 bg-white/[0.06] px-4 py-2.5 text-sm text-white placeholder:text-white/35 outline-none shadow-[inset_0_2px_6px_rgba(0,0,0,0.25)] transition focus:border-cyan-200/50 focus:bg-white/10 focus:ring-4 focus:ring-cyan-300/15'
 
 const Login = () => {
+  const { login } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    // TODO: hubungkan ke API autentikasi
-    console.log({ email, password, remember })
+    setError('')
+    setIsSubmitting(true)
+    try {
+      await login(email.trim(), password)
+      const destination = (location.state as { from?: string } | null)?.from ?? '/'
+      navigate(destination, { replace: true })
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Gagal masuk. Coba lagi.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleSocial = (provider: 'google' | 'github') => {
@@ -114,20 +130,23 @@ const Login = () => {
               />
               Ingat saya
             </label>
-            <a href="/forget-password" className="text-cyan-200/90 transition hover:text-white">
+            <Link to="/forget-password" className="text-cyan-200/90 transition hover:text-white">
               Lupa kata sandi?
-            </a>
+            </Link>
           </div>
+
+          {error && <p role="alert" className="text-center text-xs text-pink-300">{error}</p>}
 
           <button
             type="submit"
+            disabled={isSubmitting}
             className="group relative w-full overflow-hidden rounded-full border border-white/30 bg-white/20 py-2.5 text-sm font-semibold text-white shadow-[inset_0_1px_2px_rgba(255,255,255,0.6),0_10px_30px_rgba(34,211,238,0.2)] backdrop-blur-xl transition hover:bg-white/30 focus-visible:ring-4 focus-visible:ring-cyan-300/30 active:scale-[0.98]"
           >
             <span
               aria-hidden="true"
               className="absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-white/30 blur-md transition-all duration-700 group-hover:left-[120%]"
             />
-            <span className="relative">Masuk</span>
+            <span className="relative">{isSubmitting ? 'Memproses…' : 'Masuk'}</span>
           </button>
         </form>
 
@@ -160,9 +179,9 @@ const Login = () => {
 
         <p className="mt-5 text-center text-xs text-white/50">
           Belum punya akun?{' '}
-          <a href="/register" className="font-medium text-white hover:underline">
+          <Link to="/register" className="font-medium text-white hover:underline">
             Daftar
-          </a>
+          </Link>
         </p>
       </main>
     </div>

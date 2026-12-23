@@ -20,7 +20,13 @@ The deploy script builds the framework output, provisions Prisma Postgres when s
 
 A deploy migrates the production database to the `production` ref, `migrations/app/refs/production.json`. `prisma dev` and preview deploys migrate to the contract you last emitted, so they need a planned migration that ends at it. To give another environment, such as staging, its own ref, see [Deploying with Composer](https://docs.prisma.io/docs/composer/deploying).
 
-The starter users are inserted idempotently from `src/prisma/seed.ts` on the first database query through the Composer service binding.
+Create or update the admin idempotently by setting `ADMIN_EMAIL`, `ADMIN_NAME`, and `ADMIN_PASSWORD` in `.env`, then run:
+
+```bash
+bun run db:seed
+```
+
+The seed hashes the password with Argon2id, matching the API's password verifier. It does nothing when the admin environment values are unset; if only some values are set, it reports an error.
 
 
 ## Prisma

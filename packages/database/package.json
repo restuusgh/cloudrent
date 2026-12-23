@@ -12,6 +12,7 @@
     "composer:dev": "prisma dev",
     "contract:emit": "prisma contract emit",
     "db:init": "prisma db init",
+    "db:seed": "bun src/prisma/seed-admin.ts",
     "db:update": "prisma db update",
     "db:verify": "prisma db verify",
     "deploy": "bun run build && bun run composer:deploy",
