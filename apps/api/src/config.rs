@@ -9,6 +9,11 @@ pub struct Config {
     pub jwt_expires_hours: i64,
     pub port: u16,
     pub cors_origin: HeaderValue,
+    pub smtp_host: String,
+    pub smtp_port: u16,
+    pub smtp_username: String,
+    pub smtp_password: String,
+    pub smtp_from: String,
 }
 
 fn required(name: &str) -> Result<String, String> {
@@ -39,12 +44,26 @@ impl Config {
             .parse::<HeaderValue>()
             .map_err(|_| "CORS_ORIGIN tidak valid".to_string())?;
 
+        let smtp_host = env::var("SMTP_HOST").unwrap_or_default();
+        let smtp_port = env::var("SMTP_PORT")
+            .unwrap_or_else(|_| "587".to_string())
+            .parse::<u16>()
+            .map_err(|_| "SMTP_PORT harus berupa angka".to_string())?;
+        let smtp_username = env::var("SMTP_USERNAME").unwrap_or_default();
+        let smtp_password = env::var("SMTP_PASSWORD").unwrap_or_default();
+        let smtp_from = env::var("SMTP_FROM").unwrap_or_default();
+
         Ok(Self {
             database_url,
             jwt_secret,
             jwt_expires_hours,
             port,
             cors_origin,
+            smtp_host,
+            smtp_port,
+            smtp_username,
+            smtp_password,
+            smtp_from,
         })
     }
 }

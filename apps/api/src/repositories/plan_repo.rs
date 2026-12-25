@@ -16,12 +16,11 @@ pub async fn list_active(pool: &PgPool) -> Result<Vec<Plan>, AppError> {
 }
 
 pub async fn exists_active(pool: &PgPool, plan_id: i32) -> Result<bool, AppError> {
-    let row = sqlx::query_as::<_, (i32,)>(
-        "SELECT id FROM plans WHERE id = $1 AND is_active = true",
-    )
-    .bind(plan_id)
-    .fetch_optional(pool)
-    .await?;
+    let row =
+        sqlx::query_as::<_, (i32,)>("SELECT id FROM plans WHERE id = $1 AND is_active = true")
+            .bind(plan_id)
+            .fetch_optional(pool)
+            .await?;
 
     Ok(row.is_some())
 }

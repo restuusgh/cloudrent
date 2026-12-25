@@ -19,6 +19,18 @@ pub fn build(state: AppState) -> Router {
         .route("/auth/register", post(handlers::auth::register))
         .route("/auth/login", post(handlers::auth::login))
         .route(
+            "/auth/forgot-password",
+            post(handlers::password_reset::forgot_password),
+        )
+        .route(
+            "/auth/verify-otp",
+            post(handlers::password_reset::verify_otp),
+        )
+        .route(
+            "/auth/reset-password",
+            post(handlers::password_reset::reset_password),
+        )
+        .route(
             "/servers",
             get(handlers::servers::list).post(handlers::servers::create),
         )
