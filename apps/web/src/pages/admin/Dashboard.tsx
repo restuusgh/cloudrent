@@ -1,26 +1,50 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { MotionConfig, motion } from 'framer-motion'
+import { MotionConfig, animate, motion, useReducedMotion, type Variants } from 'framer-motion'
 import { FiAlertTriangle, FiDollarSign, FiFileText, FiServer, FiUsers } from 'react-icons/fi'
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
-import { glass, shine } from '@/components/ui/Glass'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { glass, shine } from '@/components/ui/glass'
 import type { ServerStatus } from '@/types'
+
+/* ---------- Animasi ---------- */
+
+const pageVariants: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.08 } } }
+
+const cardVariants: Variants = {
+  hidden: { opacity: 0, y: 28, scale: 0.97 },
+  show: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 220, damping: 22 } },
+}
+
+// Baris tabel dan daftar muncul satu per satu
+const listVariants: Variants = { hidden: {}, show: { transition: { delayChildren: 0.25, staggerChildren: 0.07 } } }
+
+const rowVariants: Variants = {
+  hidden: { opacity: 0, x: -16 },
+  show: { opacity: 1, x: 0, transition: { duration: 0.3 } },
+}
+
+// Angka berhitung naik dari nol
+const CountUp = ({ value, format }: { value: number; format: (n: number) => string }) => {
+  const ref = useRef<HTMLSpanElement>(null)
+  const reduce = useReducedMotion()
+
+  useEffect(() => {
+    const write = (n: number) => {
+      if (ref.current) ref.current.textContent = format(n)
+    }
+    if (reduce) return write(value)
+    const controls = animate(0, value, { duration: 1.2, ease: 'easeOut', onUpdate: write })
+    return () => controls.stop()
+  }, [value, format, reduce])
+
+  return <span ref={ref}>{format(0)}</span>
+}
 
 /* ---------- Pembantu ---------- */
 
 const fmt = (n: number, digits = 1) => n.toLocaleString('id-ID', { maximumFractionDigits: digits })
+const asInteger = (n: number) => fmt(n, 0)
+const asMillion = (n: number) => `Rp${fmt(n)} jt`
 
 type Tone = 'green' | 'amber' | 'gray' | 'red'
 
@@ -51,12 +75,7 @@ const serverStatusMeta: Record<ServerStatus, { label: string; tone: Tone; color:
   terminated: { label: 'Dihapus', tone: 'red', color: '#f87171' },
 }
 
-const serverCounts: Record<ServerStatus, number> = {
-  provisioning: 6,
-  running: 128,
-  stopped: 14,
-  terminated: 22,
-}
+const serverCounts: Record<ServerStatus, number> = { provisioning: 6, running: 128, stopped: 14, terminated: 22 }
 
 const paymentStatusMeta: Record<string, { label: string; tone: Tone }> = {
   paid: { label: 'Lunas', tone: 'green' },
@@ -106,29 +125,11 @@ const donutData = (Object.keys(serverStatusMeta) as ServerStatus[]).map((key) =>
   fill: serverStatusMeta[key].color,
 }))
 
-const stats: {
-  label: string
-  value: string
-  note: string
-  change?: number
-  icon: typeof FiServer
-}[] = [
-  {
-    label: 'Pendapatan 30 hari',
-    value: `Rp${fmt(totalRevenue)} jt`,
-    note: 'dari 30 hari sebelumnya',
-    change: 12.5,
-    icon: FiDollarSign,
-  },
-  {
-    label: 'Server aktif',
-    value: String(serverCounts.running),
-    note: `dari ${totalServers} server`,
-    change: 4.1,
-    icon: FiServer,
-  },
-  { label: 'Pelanggan', value: '248', note: '18 mendaftar bulan ini', icon: FiUsers },
-  { label: 'Belum dibayar', value: 'Rp3,4 jt', note: '7 invoice menunggu', icon: FiFileText },
+const stats = [
+  { label: 'Pendapatan 30 hari', amount: totalRevenue, format: asMillion, note: 'dari 30 hari sebelumnya', change: 12.5, icon: FiDollarSign },
+  { label: 'Server aktif', amount: serverCounts.running, format: asInteger, note: `dari ${totalServers} server`, change: 4.1, icon: FiServer },
+  { label: 'Pelanggan', amount: 248, format: asInteger, note: '18 mendaftar bulan ini', icon: FiUsers },
+  { label: 'Belum dibayar', amount: 3.4, format: asMillion, note: '7 invoice menunggu', icon: FiFileText },
 ]
 
 /* ---------- Komponen dasar ---------- */
@@ -137,7 +138,8 @@ const axisTick = { fill: 'rgba(255,255,255,0.45)', fontSize: 12 }
 
 const Card = ({ className = '', children }: { className?: string; children: ReactNode }) => (
   <motion.section
-    variants={{ hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } }}
+    variants={cardVariants}
+    whileHover={{ y: -4 }}
     className={`relative min-w-0 rounded-[2rem] p-5 sm:p-6 ${glass} ${className}`}
   >
     <div aria-hidden className={shine} />
@@ -179,15 +181,25 @@ const ChartTooltip = ({ active, payload, label, prefix = '', suffix = '' }: Char
 /* ---------- Bagian dashboard ---------- */
 
 const StatCards = () => (
-  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:col-span-3 xl:grid-cols-4">
-    {stats.map(({ label, value, note, change, icon: Icon }) => (
-      <Card key={label}>
+  <motion.div variants={pageVariants} className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:col-span-3">
+    {stats.map(({ label, amount, format, note, change, icon: Icon }) => (
+      <Card key={label} className="!rounded-3xl !p-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm text-white/60">{label}</p>
-          <Icon aria-hidden className="shrink-0 text-cyan-200" />
+          <p className="text-xs text-white/60">{label}</p>
+          <motion.span
+            aria-hidden
+            initial={{ scale: 0, rotate: -90 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.3 }}
+            className="shrink-0 text-cyan-200"
+          >
+            <Icon />
+          </motion.span>
         </div>
-        <p className="mt-3 text-3xl font-semibold tracking-tight text-white">{value}</p>
-        <p className="mt-1 text-xs text-white/50">
+        <p className="mt-1.5 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+          <CountUp value={amount} format={format} />
+        </p>
+        <p className="mt-0.5 text-[11px] text-white/50">
           {change !== undefined && (
             <span className={change >= 0 ? 'text-emerald-300' : 'text-pink-300'}>
               {change >= 0 ? 'Naik' : 'Turun'} {fmt(Math.abs(change))}%
@@ -197,7 +209,7 @@ const StatCards = () => (
         </p>
       </Card>
     ))}
-  </div>
+  </motion.div>
 )
 
 const RevenueChart = () => {
@@ -218,18 +230,23 @@ const RevenueChart = () => {
               type="button"
               onClick={() => setRange(n)}
               aria-pressed={range === n}
-              className={`rounded-full px-3 py-1.5 transition-colors ${
-                range === n ? 'bg-white/20 text-white' : 'text-white/55 hover:text-white'
+              className={`relative rounded-full px-3 py-1.5 transition-colors ${
+                range === n ? 'text-white' : 'text-white/55 hover:text-white'
               }`}
             >
-              {n} hari
+              {/* Pil bergeser ke pilihan aktif */}
+              {range === n && (
+                <motion.span layoutId="range-pill" className="absolute inset-0 rounded-full bg-white/20" />
+              )}
+              <span className="relative">{n} hari</span>
             </button>
           ))}
         </div>
       </div>
 
+      {/* key membuat grafik digambar ulang saat rentang diganti */}
       <div className="h-64 w-full">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer key={range} width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
             <defs>
               <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
@@ -238,19 +255,9 @@ const RevenueChart = () => {
               </linearGradient>
             </defs>
             <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
-            <XAxis
-              dataKey="label"
-              tickLine={false}
-              axisLine={false}
-              tick={axisTick}
-              interval="preserveStartEnd"
-              minTickGap={28}
-            />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={axisTick} interval="preserveStartEnd" minTickGap={28} />
             <YAxis tickLine={false} axisLine={false} tick={axisTick} width={44} />
-            <Tooltip
-              content={<ChartTooltip prefix="Rp" suffix=" jt" />}
-              cursor={{ stroke: 'rgba(255,255,255,0.25)' }}
-            />
+            <Tooltip content={<ChartTooltip prefix="Rp" suffix=" jt" />} cursor={{ stroke: 'rgba(255,255,255,0.25)' }} />
             <Area
               type="monotone"
               dataKey="value"
@@ -258,6 +265,8 @@ const RevenueChart = () => {
               strokeWidth={2.5}
               fill="url(#revenueFill)"
               activeDot={{ r: 5, fill: '#22d3ee', stroke: '#ffffff', strokeWidth: 2 }}
+              animationBegin={250}
+              animationDuration={1400}
             />
           </AreaChart>
         </ResponsiveContainer>
@@ -283,63 +292,73 @@ const ServerDonut = () => (
             paddingAngle={3}
             cornerRadius={6}
             stroke="none"
+            animationBegin={300}
+            animationDuration={1200}
           />
         </PieChart>
       </ResponsiveContainer>
 
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-semibold text-white">{totalServers}</span>
+        <span className="text-3xl font-semibold text-white">
+          <CountUp value={totalServers} format={asInteger} />
+        </span>
         <span className="text-xs text-white/55">total server</span>
       </div>
     </div>
 
-    <ul className="space-y-2 text-sm">
+    <motion.ul variants={listVariants} className="space-y-2 text-sm">
       {donutData.map((s) => (
-        <li key={s.key} className="flex items-center gap-2">
+        <motion.li key={s.key} variants={rowVariants} className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.fill }} />
           <span className="text-white/70">{s.label}</span>
           <span className="ml-auto font-medium text-white">{s.value}</span>
-        </li>
+        </motion.li>
       ))}
-    </ul>
+    </motion.ul>
   </Card>
 )
 
-const RecentServers = () => (
+const TableCard = ({ title, to, heads, children }: { title: string; to: string; heads: string[]; children: ReactNode }) => (
   <Card className="xl:col-span-2">
     <div className="mb-4 flex items-center justify-between">
-      <h2 className="font-semibold text-white">Server terbaru</h2>
-      <Link to="/admin/servers" className="text-xs text-cyan-200 hover:text-white">
+      <h2 className="font-semibold text-white">{title}</h2>
+      <Link to={to} className="text-xs text-cyan-200 hover:text-white">
         Lihat semua
       </Link>
     </div>
 
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[32rem] text-left text-sm">
+      <table className="w-full min-w-[34rem] text-left text-sm">
         <thead className="text-xs text-white/40">
           <tr>
-            {['Hostname', 'Pemilik', 'Paket', 'Status'].map((h) => (
+            {heads.map((h) => (
               <th key={h} className="pb-3 font-medium">
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/10">
-          {recentServers.map((s) => (
-            <tr key={s.id} className="transition-colors hover:bg-white/5">
-              <td className="py-3 font-mono text-white">{s.hostname}</td>
-              <td className="py-3 text-white/70">{s.owner}</td>
-              <td className="py-3 text-white/70">{s.plan}</td>
-              <td className="py-3">
-                <Pill tone={serverStatusMeta[s.status].tone} label={serverStatusMeta[s.status].label} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
+        <motion.tbody variants={listVariants} className="divide-y divide-white/10">
+          {children}
+        </motion.tbody>
       </table>
     </div>
   </Card>
+)
+
+const RecentServers = () => (
+  <TableCard title="Server terbaru" to="/admin/servers" heads={['Hostname', 'Pemilik', 'Paket', 'Status']}>
+    {recentServers.map((s) => (
+      <motion.tr key={s.id} variants={rowVariants} className="transition-colors hover:bg-white/5">
+        <td className="py-3 font-mono text-white">{s.hostname}</td>
+        <td className="py-3 text-white/70">{s.owner}</td>
+        <td className="py-3 text-white/70">{s.plan}</td>
+        <td className="py-3">
+          <Pill tone={serverStatusMeta[s.status].tone} label={serverStatusMeta[s.status].label} />
+        </td>
+      </motion.tr>
+    ))}
+  </TableCard>
 )
 
 const PlanBars = () => (
@@ -359,11 +378,8 @@ const PlanBars = () => (
           <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
           <XAxis dataKey="name" tickLine={false} axisLine={false} tick={axisTick} />
           <YAxis tickLine={false} axisLine={false} tick={axisTick} allowDecimals={false} />
-          <Tooltip
-            content={<ChartTooltip suffix=" server" />}
-            cursor={{ fill: 'rgba(255,255,255,0.06)' }}
-          />
-          <Bar dataKey="total" fill="url(#planFill)" radius={[8, 8, 0, 0]} maxBarSize={36} />
+          <Tooltip content={<ChartTooltip suffix=" server" />} cursor={{ fill: 'rgba(255,255,255,0.06)' }} />
+          <Bar dataKey="total" fill="url(#planFill)" radius={[8, 8, 0, 0]} maxBarSize={36} animationBegin={450} animationDuration={1100} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -371,71 +387,59 @@ const PlanBars = () => (
 )
 
 const RecentPayments = () => (
-  <Card className="xl:col-span-2">
-    <div className="mb-4 flex items-center justify-between">
-      <h2 className="font-semibold text-white">Pembayaran terakhir</h2>
-      <Link to="/admin/orders" className="text-xs text-cyan-200 hover:text-white">
-        Lihat semua
-      </Link>
-    </div>
-
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[34rem] text-left text-sm">
-        <thead className="text-xs text-white/40">
-          <tr>
-            {['Invoice', 'Pelanggan', 'Nominal', 'Metode', 'Status'].map((h) => (
-              <th key={h} className="pb-3 font-medium">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-white/10">
-          {recentPayments.map((p) => (
-            <tr key={p.id} className="transition-colors hover:bg-white/5">
-              <td className="py-3 text-white/55">{p.id}</td>
-              <td className="py-3 text-white">{p.user}</td>
-              <td className="py-3 text-white/70">{p.amount}</td>
-              <td className="py-3 text-white/70">{p.method}</td>
-              <td className="py-3">
-                <Pill tone={paymentStatusMeta[p.status].tone} label={paymentStatusMeta[p.status].label} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </Card>
+  <TableCard title="Pembayaran terakhir" to="/admin/orders" heads={['Invoice', 'Pelanggan', 'Nominal', 'Metode', 'Status']}>
+    {recentPayments.map((p) => (
+      <motion.tr key={p.id} variants={rowVariants} className="transition-colors hover:bg-white/5">
+        <td className="py-3 text-white/55">{p.id}</td>
+        <td className="py-3 text-white">{p.user}</td>
+        <td className="py-3 text-white/70">{p.amount}</td>
+        <td className="py-3 text-white/70">{p.method}</td>
+        <td className="py-3">
+          <Pill tone={paymentStatusMeta[p.status].tone} label={paymentStatusMeta[p.status].label} />
+        </td>
+      </motion.tr>
+    ))}
+  </TableCard>
 )
 
 const Attention = () => (
   <Card>
     <div className="flex items-center gap-2">
-      <FiAlertTriangle aria-hidden className="text-amber-300" />
+      {/* Ikon bergoyang sesekali */}
+      <motion.span
+        aria-hidden
+        animate={{ rotate: [0, -12, 12, -6, 0] }}
+        transition={{ duration: 0.7, delay: 1, repeat: Infinity, repeatDelay: 4 }}
+        className="flex text-amber-300"
+      >
+        <FiAlertTriangle />
+      </motion.span>
       <h2 className="font-semibold text-white">Perlu perhatian</h2>
     </div>
 
-    <ul className="mt-4 space-y-2">
+    <motion.ul variants={listVariants} className="mt-4 space-y-2">
       {attention.map((item) => (
-        <li key={item.text}>
-          <Link
-            to={item.to}
-            className="block rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/75 transition hover:bg-white/10 hover:text-white"
-          >
-            {item.text}
-          </Link>
-        </li>
+        <motion.li key={item.text} variants={rowVariants}>
+          <motion.div whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }}>
+            <Link
+              to={item.to}
+              className="block rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              {item.text}
+            </Link>
+          </motion.div>
+        </motion.li>
       ))}
-    </ul>
+    </motion.ul>
   </Card>
 )
 
 const Dashboard = () => (
   <MotionConfig reducedMotion="user">
     <motion.div
+      variants={pageVariants}
       initial="hidden"
       animate="show"
-      transition={{ staggerChildren: 0.06 }}
       className="grid grid-cols-1 gap-4 xl:grid-cols-3"
     >
       <StatCards />

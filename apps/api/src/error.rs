@@ -16,6 +16,9 @@ pub enum AppError {
     #[error("Token tidak valid atau tidak ada")]
     Unauthorized,
 
+    #[error("Akses ditolak")]
+    Forbidden,
+
     #[error("{0}")]
     NotFound(String),
 
@@ -38,6 +41,7 @@ impl IntoResponse for AppError {
         let status = match &self {
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
             AppError::InvalidCredentials | AppError::Unauthorized => StatusCode::UNAUTHORIZED,
+            AppError::Forbidden => StatusCode::FORBIDDEN,
             AppError::NotFound(_) => StatusCode::NOT_FOUND,
             AppError::Conflict(_) => StatusCode::CONFLICT,
             AppError::Internal(detail) => {

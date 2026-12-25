@@ -37,3 +37,26 @@ impl FromRequestParts<AppState> for AuthUser {
         })
     }
 }
+
+// Taruh `admin: AdminUser` di parameter handler untuk endpoint khusus admin.
+#[allow(dead_code)]
+pub struct AdminUser {
+    pub id: i32,
+}
+
+impl FromRequestParts<AppState> for AdminUser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let user = AuthUser::from_request_parts(parts, state).await?;
+
+        if user.role != "admin" {
+            return Err(AppError::Forbidden);
+        }
+
+        Ok(AdminUser { id: user.id })
+    }
+}
